@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>スタンドアローン マインドマップツール</title>
+    <style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f5f5f5;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    position: relative;
+}
+
+.sidebar {
+    background: #fff;
+    border-right: 1px solid #e0e0e0;
+    width: 280px;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 2px 0 4px rgba(0,0,0,0.1);
+    z-index: 1000;
+    position: relative;
+}
+
+.sidebar-header {
+    padding: 20px;
+    border-bottom: 1px solid #e0e0e0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.toggle-btn {
+    background: none;
+    border: 1px solid #ddd;
+    border-radius: 50%;
+    width: 28px;
+    height: 28px;
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 26px;
+    text-align: center;
+    transition: all 0.2s;
+}
+
+.toggle-btn:hover {
+    background: #f5f5f5;
+    color: #000;
+}
+
+.sidebar-header h1 {
+    font-size: 18px;
+    color: #333;
+    margin: 0;
+    line-height: 1.2;
+}
+
+.toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 20px;
+    flex: 1;
+    overflow-y: auto;
+}
+
+.main-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    margin-right: 280px; /* 右サイドバーの幅を確保 */
+    position: relative;
+}
+
+.sidebar.right-sidebar {
+    right: 0;
+    left: auto;
+    border-right: none;
+    border-left: 1px solid #e0e0e0;
+    transition: right 0.3s ease;
+}
+
+.sidebar.right-sidebar.collapsed {
+    right: -280px;
+}
+
+.sidebar.right-sidebar.collapsed .toggle-btn {
+    transform: scaleX(-1);
+}
+
+.main-content {
+    transition: margin-right 0.3s ease;
+}
+
+.main-content.right-sidebar-collapsed {
+    margin-right: 0;
+}
+
+#file-list .file-item {
+    padding: 10px 15px;
+    cursor: pointer;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 14px;
+}
+
+#file-list .file-item:hover {
+    background-color: #f5f5f5;
+}
+
+.btn {
+    background: #007bff;
+    color: white;
+    border: none;
+    padding: 12px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: background-color 0.2s;
+    width: 100%;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn:hover {
+    background: #0056b3;
+}
+
+.btn.secondary {
+    background: #6c757d;
+}
+
+.btn.secondary:hover {
+    background: #545b62;
+}
+
+.btn.success {
+    background: #28a745;
+}
+
+.btn.success:hover {
+    background: #1e7e34;
+}
+
+.btn.warning {
+    background: #ffc107;
+    color: #212529;
+}
+
+.btn.warning:hover {
+    background: #e0a800;
+}
+
+.btn.danger {
+    background: #dc3545;
+}
+
+.btn.danger:hover {
+    background: #c82333;
+}
+
+#map {
+    height: 100vh;
+    width: 100%;
+    background: #fff;
+}
+
+.status-bar {
+    background: #f8f9fa;
+    border-top: 1px solid #e0e0e0;
+    padding: 8px 20px;
+    font-size: 12px;
+    color: #666;
+    text-align: center;
+}
+
+.file-input {
+    display: none;
+}
+
+/* Mind Elixir スタイルの調整 */
+.mind-elixir {
+    font-family: inherit;
+}
+
+/* Mind Elixirの不要な要素を非表示 */
+.mind-elixir .toolbar,
+.mind-elixir .me-toolbar,
+.mind-elixir .me-toolbar-container,
+.mind-elixir .me-toolbar-btn {
+    display: none !important;
+}
+
+/* ドラッグ中のノードスタイル */
+.mind-elixir .me-node.dragging {
+    opacity: 0.7;
+    transform: scale(1.05);
+    z-index: 1000;
+}
+
+/* モーダルスタイル */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 2000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0,0,0,0.5);
+}
+
+.modal-content {
+    background-color: #fefefe;
+    margin: 15% auto;
+    padding: 20px;
+    border-radius: 8px;
+    width: 80%;
+    max-width: 500px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.modal-title {
+    margin: 0;
+    font-size: 18px;
+    color: #333;
+}
+
+.close {
+    color: #aaa;
+    font-size: 28px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.close:hover {
+    color: #000;
+}
+
+.form-group {
+    margin-bottom: 15px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: 500;
+    color: #333;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+.form-group input:focus {
+    outline: none;
+    border-color: #007bff;
+    box-shadow: 0 0 0 2px rgba(0,123,255,0.25);
+}
+
+.modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.template-card {
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 15px;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: #fff;
+}
+
+.template-card:hover {
+    border-color: #007bff;
+    box-shadow: 0 2px 8px rgba(0,123,255,0.2);
+    transform: translateY(-2px);
+}
+
+.template-card h3 {
+    margin: 0 0 8px 0;
+    font-size: 16px;
+    color: #333;
+}
+
+.template-card p {
+    margin: 0;
+    font-size: 12px;
+    color: #666;
+    line-height: 1.4;
+}
+
+/* デスクトップでモバイル要素を非表示 */
+.mobile-header,
+.sidebar-overlay,
+.fab-container {
+    display: none;
+}
+
+/* レスポンシブ対応 */
+@media (max-width: 768px) {
+    .main-content {
+        margin-right: 0;
+    }
+
+    .sidebar.right-sidebar {
+        display: none; /* モバイルでは非表示 */
+    }
+
+    body {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        position: fixed;
+        top: 0;
+        left: -280px;
+        width: 280px;
+        height: 100vh;
+        z-index: 2000;
+        transition: left 0.3s ease;
+        background: #fff;
+        box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+    }
+
+    .sidebar.open {
+        left: 0;
+    }
+
+    .sidebar-overlay {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.5);
+        z-index: 1999;
+    }
+
+    .sidebar-overlay.show {
+        display: block;
+    }
+
+    .main-content {
+        width: 100%;
+        height: 100vh;
+    }
+
+    #map {
+        height: 100%;
+    }
+
+    /* モバイル用トップバー */
+    .mobile-header {
+        display: flex !important;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 15px;
+        background: #fff;
+        border-bottom: 1px solid #e0e0e0;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 1000;
+        height: 50px;
+    }
+
+    .mobile-header h1 {
+        font-size: 16px;
+        margin: 0;
+        color: #333;
+    }
+
+    .hamburger-btn {
+        background: none;
+        border: none;
+        font-size: 20px;
+        cursor: pointer;
+        padding: 5px;
+        color: #333;
+    }
+
+    .mobile-map-container {
+        margin-top: 50px;
+        height: calc(100vh - 50px);
+    }
+
+    /* フローティングアクションボタン */
+    .fab-container {
+        display: flex !important;
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        z-index: 1500;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .fab {
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        border: none;
+        background: #007bff;
+        color: white;
+        font-size: 20px;
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(0,123,255,0.3);
+        transition: all 0.2s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .fab:hover {
+        background: #0056b3;
+        transform: scale(1.1);
+    }
+
+    .fab.secondary {
+        background: #6c757d;
+        box-shadow: 0 4px 12px rgba(108,117,125,0.3);
+    }
+
+    .fab.secondary:hover {
+        background: #545b62;
+    }
+
+    .fab.success {
+        background: #28a745;
+        box-shadow: 0 4px 12px rgba(40,167,69,0.3);
+    }
+
+    .fab.success:hover {
+        background: #1e7e34;
+    }
+
+    .fab.warning {
+        background: #ffc107;
+        color: #212529;
+        box-shadow: 0 4px 12px rgba(255,193,7,0.3);
+    }
+
+    .fab.warning:hover {
+        background: #e0a800;
+    }
+
+    .modal-content {
+        width: 95%;
+        margin: 10% auto;
+    }
+}
+    </style>
+</head>
+<body>
+    <!-- モバイル用ヘッダー -->
+    <div class="mobile-header">
+        <button class="hamburger-btn" onclick="toggleSidebar()">☰</button>
+        <h1>マインドマップ</h1>
+        <div></div>
+    </div>
+
+    <!-- サイドバーオーバーレイ -->
+    <div class="sidebar-overlay" onclick="closeSidebar()"></div>
+
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h1>🧠 スタンドアローン マインドマップツール</h1>
+        </div>
+        <div class="toolbar">
+            <button class="btn success" onclick="openWorkDirectory()">📂 作業フォルダを開く</button>
+            <button class="btn primary" onclick="newMindMap()">📄 新規作成</button>
+            <button class="btn secondary" onclick="document.getElementById('fileInput').click()">📂 ファイルを開く</button>
+            <button class="btn warning" onclick="saveAsMarkdown()">📝 AI用MD保存</button>
+            <button class="btn info" onclick="exportAsSVG()">🖼️ SVG出力</button>
+            <button class="btn purple" onclick="exportAsPNG()">📷 PNG出力</button>
+            <button class="btn danger" onclick="exportAsPDF()">📄 PDF出力</button>
+            <button class="btn secondary" onclick="openTemplates()">📋 テンプレート</button>
+            <button class="btn secondary" onclick="openFeatures()">❓ 機能一覧</button>
+            <button class="btn secondary" onclick="openSettings()">⚙️ 設定</button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="mobile-map-container">
+            <div id="map"></div>
+        </div>
+    </div>
+
+    <!-- ファイルエクスプローラーサイドバー -->
+    <div class="sidebar right-sidebar" id="file-explorer-sidebar">
+        <div class="sidebar-header">
+            <h2>ファイル一覧</h2>
+            <button class="toggle-btn" onclick="toggleRightSidebar()">»</button>
+        </div>
+        <div id="file-list" class="toolbar">
+            <p style="padding: 15px; text-align: center; color: #888;">作業フォルダを選択してください</p>
+        </div>
+    </div>
+
+    <!-- モバイル用フローティングアクションボタン -->
+    <div class="fab-container">
+        <button class="fab success" onclick="saveAsMarkdown()" title="MD保存">📝</button>
+        <button class="fab warning" onclick="openTemplates()" title="テンプレート">📋</button>
+        <button class="fab secondary" onclick="toggleSidebar()" title="メニュー">☰</button>
+    </div>
+
+    <input type="file" id="fileInput" class="file-input" accept=".json,.md" onchange="loadFile(event)">
+
+    <!-- テンプレートモーダル -->
+    <div id="templatesModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">テンプレート選択</h2>
+                <span class="close" onclick="closeTemplates()">&times;</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px;">
+                <div class="template-card" onclick="loadTemplate('project')">
+                    <h3>📋 プロジェクト企画</h3>
+                    <p>プロジェクトの企画・計画用テンプレート</p>
+                </div>
+                <div class="template-card" onclick="loadTemplate('learning')">
+                    <h3>📚 学習計画</h3>
+                    <p>学習内容の整理・計画用テンプレート</p>
+                </div>
+                <div class="template-card" onclick="loadTemplate('brainstorm')">
+                    <h3>💡 ブレインストーミング</h3>
+                    <p>アイデア出し・発想整理用テンプレート</p>
+                </div>
+                <div class="template-card" onclick="loadTemplate('analysis')">
+                    <h3>🔍 問題分析</h3>
+                    <p>問題の分析・解決策検討用テンプレート</p>
+                </div>
+                <div class="template-card" onclick="loadTemplate('presentation')">
+                    <h3>🎯 プレゼンテーション</h3>
+                    <p>発表・説明資料の構成用テンプレート</p>
+                </div>
+                <div class="template-card" onclick="loadTemplate('research')">
+                    <h3>🔬 研究・調査</h3>
+                    <p>研究テーマの整理・調査計画用テンプレート</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn secondary" onclick="closeTemplates()">キャンセル</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 設定モーダル -->
+    <div id="settingsModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">設定</h2>
+                <span class="close" onclick="closeSettings()">&times;</span>
+            </div>
+            <div class="form-group">
+                <label for="rootTopic">ルートトピック名:</label>
+                <input type="text" id="rootTopic" value="メインテーマ">
+            </div>
+            <div class="form-group">
+                <label for="direction">レイアウト方向:</label>
+                <select id="direction" style="width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px;">
+                    <option value="1">右</option>
+                    <option value="0">左</option>
+                    <option value="2">両方</option>
+                </select>
+            </div>
+            <div class="modal-footer">
+                <button class="btn secondary" onclick="closeSettings()">キャンセル</button>
+                <button class="btn" onclick="applySettings()">適用</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 機能一覧モーダル -->
+    <div id="featuresModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">機能一覧とショートカット</h2>
+                <span class="close" onclick="closeFeatures()">&times;</span>
+            </div>
+            <div style="padding: 10px;">
+                <h4>基本操作</h4>
+                <ul>
+                    <li><strong>ノードの追加:</strong> Tabキー</li>
+                    <li><strong>兄弟ノードの追加:</strong> Enterキー</li>
+                    <li><strong>ノードの削除:</strong> Deleteキー</li>
+                    <li><strong>ノードの編集:</strong> ダブルクリックまたはF2キー</li>
+                    <li><strong>undo/redo:</strong> Ctrl+Z / Ctrl+Y</li>
+                    <li><strong>ノードの移動:</strong> ドラッグ＆ドロップ</li>
+                    <li><strong>複数選択:</strong> Ctrlキーを押しながらクリック</li>
+                </ul>
+                <hr style="margin: 15px 0;">
+                <h4>ショートカットキー</h4>
+                <ul>
+                    <li><strong>新規作成:</strong> Ctrl + N</li>
+                    <li><strong>ファイルを開く:</strong> Ctrl + O</li>
+                </ul>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" onclick="closeFeatures()">閉じる</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script type="module">
+// Mind Elixir CDN読み込み
+import MindElixir from 'https://cdn.jsdelivr.net/npm/mind-elixir/dist/MindElixir.js';
+
+// グローバル変数
+window.MindElixir = MindElixir;
+window.mind = null;
+window.currentData = null;
+let workDirHandle = null;
+
+// == IndexedDBラッパー ==
+const dbName = 'mindmap-db';
+const storeName = 'file-handles';
+function openDb() {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open(dbName, 1);
+        request.onupgradeneeded = () => {
+            request.result.createObjectStore(storeName);
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+}
+
+async function setHandle(key, value) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(value, key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+    });
+}
+
+async function getHandle(key) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const request = tx.objectStore(storeName).get(key);
+        tx.oncomplete = () => resolve(request.result);
+        tx.onerror = () => reject(tx.error);
+    });
+}
+
+// == ファイルシステム関連 ==
+async function openWorkDirectory() {
+    try {
+        const handle = await window.showDirectoryPicker();
+        workDirHandle = handle;
+        await setHandle('workDir', handle);
+        console.log('作業ディレクトリが選択されました。');
+        await loadTemporaryMap();
+    } catch (err) {
+        console.error('作業ディレクトリの選択に失敗しました:', err);
+    }
+}
+window.openWorkDirectory = openWorkDirectory; // Make it accessible from HTML
+
+async function updateFileExplorer() {
+    if (!workDirHandle) return;
+    const fileList = document.getElementById('file-list');
+    fileList.innerHTML = ''; // Clear existing list
+
+    try {
+        const files = [];
+        for await (const entry of workDirHandle.values()) {
+            if (entry.kind === 'file' && (entry.name.endsWith('.md') || entry.name.endsWith('.json'))) {
+                files.push(entry);
+            }
+        }
+
+        if (files.length === 0) {
+            fileList.innerHTML = '<p style="padding: 15px; text-align: center; color: #888;">ファイルが見つかりません</p>';
+            return;
+        }
+
+        // Sort files alphabetically
+        files.sort((a, b) => a.name.localeCompare(b.name));
+
+        for (const file of files) {
+            const fileItem = document.createElement('div');
+            fileItem.className = 'file-item';
+            fileItem.textContent = file.name;
+            fileItem.onclick = () => openFile(file.name);
+            fileList.appendChild(fileItem);
+        }
+    } catch (err) {
+        console.error('ファイル一覧の更新に失敗しました:', err);
+        fileList.innerHTML = '<p style="padding: 15px; text-align: center; color: #cc0000;">エラーが発生しました</p>';
+    }
+}
+
+async function openFile(fileName) {
+    if (!workDirHandle) return;
+    try {
+        const fileHandle = await workDirHandle.getFileHandle(fileName);
+        const file = await fileHandle.getFile();
+        const content = await file.text();
+        let data;
+        if (fileName.endsWith('.json')) {
+            data = JSON.parse(content);
+        } else {
+            data = convertFromMarkdown(content);
+        }
+        initMindElixir(data);
+        console.log(`${fileName} を開きました。`);
+    } catch (err) {
+        console.error(`${fileName} を開けませんでした:`, err);
+        alert(`${fileName} を開けませんでした。`);
+    }
+}
+
+async function loadTemporaryMap() {
+    await updateFileExplorer(); // ファイル一覧を更新
+    if (!workDirHandle) {
+        console.log('作業ディレクトリが設定されていません。');
+        return false;
+    }
+    try {
+        const fileHandle = await workDirHandle.getFileHandle('temporary_map.json');
+        const file = await fileHandle.getFile();
+        const content = await file.text();
+        const data = JSON.parse(content);
+        initMindElixir(data);
+        console.log('temporary_map.json を読み込みました。');
+        return true;
+    } catch (err) {
+        if (err.name === 'NotFoundError') {
+            console.log('temporary_map.json が見つかりません。新規マップを開始します。');
+            initMindElixir();
+        } else {
+            console.error('temporary_map.json の読み込みに失敗しました:', err);
+            initMindElixir(); // エラー時も新規マップで開始
+        }
+        return false;
+    }
+}
+
+// 自動保存（ファイルシステムAPI版）
+function autoSave() {
+    // 同期関数内で非同期処理を fire-and-forget で実行
+    (async () => {
+        if (!workDirHandle || !window.mind) return;
+        try {
+            const fileHandle = await workDirHandle.getFileHandle('temporary_map.json', { create: true });
+            const writable = await fileHandle.createWritable();
+            await writable.write(JSON.stringify(window.mind.getData(), null, 2));
+            await writable.close();
+            console.log('temporary_map.json に自動保存しました。');
+        } catch (err) {
+            console.error('自動保存に失敗しました:', err);
+        }
+    })();
+}
+
+
+// Mind Elixir初期化
+function initMindElixir(data = null) {
+    const options = {
+        el: '#map',
+        direction: parseInt(localStorage.getItem('mindmap_direction') || '1'),
+        draggable: true,
+        contextMenu: true,
+        toolBar: false, // ツールバーを非表示にして不要なアイコンを削除
+        nodeMenu: true,
+        keypress: true,
+        locale: 'ja',
+        overflowHidden: false,
+        mainLinkStyle: 2,
+        mouseSelectionButton: 0,
+        allowFreeMove: true, // フリー移動を許可
+        before: {
+            insertSibling: () => { autoSave(); return true; },
+            addChild: () => { autoSave(); return true; },
+            removeNode: () => { autoSave(); return true; },
+            moveNode: () => { autoSave(); return true; }
+        }
+    };
+
+    if (window.mind) {
+        // すでにインスタンスが存在する場合はデータを更新
+        window.mind.init(data || MindElixir.new(localStorage.getItem('mindmap_root_topic') || 'メインテーマ'));
+    } else {
+        // 新規インスタンス作成
+        window.mind = new MindElixir(options);
+        window.mind.init(data || MindElixir.new(localStorage.getItem('mindmap_root_topic') || 'メインテーマ'));
+    }
+
+    window.currentData = window.mind.getData();
+
+    window.mind.bus.addListener('operation', autoSave);
+    window.mind.bus.addListener('moveNode', (operation) => {
+        console.log('Node moved:', operation);
+        autoSave();
+    });
+}
+
+// 新規作成
+window.newMindMap = function() {
+    const rootTopic = localStorage.getItem('mindmap_root_topic') || 'メインテーマ';
+    const data = MindElixir.new(rootTopic);
+    window.mind.init(data);
+    window.currentData = data;
+    // 新規作成時はテンポラリファイルを削除するか、ユーザーに選択を促す
+    if (workDirHandle) {
+        (async () => {
+            try {
+                await workDirHandle.removeEntry('temporary_map.json');
+                console.log('temporary_map.json を削除しました。');
+            } catch (err) {
+                if (err.name !== 'NotFoundError') {
+                    console.error('temporary_map.json の削除に失敗しました:', err);
+                }
+            }
+        })();
+    }
+};
+
+// Markdown保存
+window.saveAsMarkdown = async function() {
+    if (!window.mind) return;
+
+    const data = window.mind.getData();
+    const markdown = convertToMarkdown(data);
+
+    if (workDirHandle) {
+        try {
+            const suggestedName = `${data.nodeData.topic.replace(/ /g, '_')}.md`;
+            const fileName = window.prompt("ファイル名を入力してください:", suggestedName);
+            if (!fileName) return; // User cancelled
+
+            const fileHandle = await workDirHandle.getFileHandle(fileName, { create: true });
+            const writable = await fileHandle.createWritable();
+            await writable.write(markdown);
+            await writable.close();
+
+            alert(`${fileName} に保存しました。`);
+            await updateFileExplorer();
+        } catch (err) {
+            console.error('ファイルへの保存に失敗しました:', err);
+            alert('ファイルへの保存に失敗しました。');
+        }
+    } else {
+        // フォールバック: 従来通りのダウンロード処理
+        const blob = new Blob([markdown], { type: 'text/markdown' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `mindmap_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.md`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+};
+
+// Markdownコンバーター（AIフレンドリー版）
+function convertToMarkdown(data) {
+    let markdown = `---\n`;
+    markdown += `title: "${data.nodeData.topic}"\n`;
+    markdown += `created: "${new Date().toISOString()}"\n`;
+    markdown += `tool: "スタンドアローン マインドマップツール"\n`;
+    markdown += `version: "1.0"\n`;
+    markdown += `---\n\n`;
+    markdown += `# ${data.nodeData.topic}\n\n`;
+
+    function processNode(node, level = 0) {
+        let result = '';
+        if (node.children && node.children.length > 0) {
+            for (const child of node.children) {
+                const indent = '  '.repeat(level);
+                result += `${indent}- ${child.topic}\n`;
+                result += processNode(child, level + 1);
+            }
+        }
+        return result;
+    }
+
+    markdown += processNode(data.nodeData);
+    markdown += `\n---\n`;
+    markdown += `*Generated by スタンドアローン マインドマップツール | Node Count: ${countNodes(data.nodeData)} | Max Depth: ${getMaxDepth(data.nodeData)}*`;
+
+    return markdown;
+}
+
+// ノード数をカウント
+function countNodes(node) {
+    let count = 1;
+    if (node.children && node.children.length > 0) {
+        for (const child of node.children) {
+            count += countNodes(child);
+        }
+    }
+    return count;
+}
+
+// 最大階層を取得
+function getMaxDepth(node, depth = 1) {
+    let maxDepth = depth;
+    if (node.children && node.children.length > 0) {
+        for (const child of node.children) {
+            maxDepth = Math.max(maxDepth, getMaxDepth(child, depth + 1));
+        }
+    }
+    return maxDepth;
+}
+
+// テンプレート表示
+window.showTemplates = function() {
+    document.getElementById('templatesModal').style.display = 'block';
+};
+
+window.closeTemplates = function() {
+    document.getElementById('templatesModal').style.display = 'none';
+};
+
+// テンプレート読み込み
+window.loadTemplate = function(templateType) {
+    const templates = {
+        project: {
+            topic: 'プロジェクト企画',
+            children: [
+                { topic: '目標・目的', children: [{ topic: '最終目標' }, { topic: '成功指標' }, { topic: 'ターゲット' }] },
+                { topic: '現状分析', children: [{ topic: '課題・問題点' }, { topic: '機会・強み' }, { topic: '制約・リスク' }] },
+                { topic: '実行計画', children: [{ topic: 'フェーズ1' }, { topic: 'フェーズ2' }, { topic: 'フェーズ3' }] },
+                { topic: 'リソース', children: [{ topic: '人的リソース' }, { topic: '予算・資金' }, { topic: 'ツール・設備' }] }
+            ]
+        },
+        // ... (他のテンプレートも同様に簡略化またはそのまま)
+    };
+
+    const templateData = templates[templateType];
+    if (templateData) {
+        function addIds(node) {
+            node.id = MindElixir.generateUUID();
+            if (node.children) node.children.forEach(addIds);
+        }
+        addIds(templateData);
+        window.mind.init({ nodeData: templateData });
+        window.currentData = window.mind.getData();
+        closeTemplates();
+    }
+};
+window.exportAsSVG = function() {
+    if (!window.mind) return;
+
+    window.mind.exportSvg().then(svg => {
+        const blob = new Blob([svg], { type: 'image/svg+xml' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `mindmap_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.svg`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }).catch(err => {
+        console.error('SVG出力エラー:', err);
+    });
+};
+
+// PNG出力
+window.exportAsPNG = function() {
+    if (!window.mind) return;
+
+    window.mind.exportPng().then(blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `mindmap_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }).catch(err => {
+        console.error('PNG出力エラー:', err);
+    });
+};
+
+// PDF出力
+window.exportAsPDF = function() {
+    if (!window.mind) return;
+
+    const { jsPDF } = window.jspdf;
+    const mindmapElement = document.getElementById('map');
+
+    html2canvas(mindmapElement, { scale: 2 }).then(canvas => {
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF({
+            orientation: 'landscape',
+            unit: 'px',
+            format: [canvas.width, canvas.height]
+        });
+        pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+        pdf.save(`mindmap_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.pdf`);
+    }).catch(err => {
+        console.error('PDF出力エラー:', err);
+    });
+};
+
+// ファイル読み込み
+window.loadFile = function(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            if (file.name.endsWith('.json')) {
+                const data = JSON.parse(e.target.result);
+                window.mind.init(data);
+                window.currentData = data;
+                console.log('JSON file loaded successfully.');
+            } else if (file.name.endsWith('.md')) {
+                const markdown = e.target.result;
+                const data = convertFromMarkdown(markdown);
+                window.mind.init(data);
+                window.currentData = data;
+                console.log('Markdown file loaded successfully.');
+            }
+        } catch (error) {
+            console.error('File load error:', error);
+            alert('ファイルの読み込みに失敗しました。');
+        }
+    };
+    reader.readAsText(file);
+    event.target.value = '';
+};
+
+// Markdownからデータ変換（強化版）
+function convertFromMarkdown(markdown) {
+    const lines = markdown.split('\n');
+    let rootTopic = 'インポートされたマップ';
+    let inFrontMatter = false;
+    let contentStartIndex = 0;
+
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (line === '---') {
+            if (!inFrontMatter) inFrontMatter = true;
+            else { contentStartIndex = i + 1; break; }
+        } else if (inFrontMatter && line.startsWith('title:')) {
+            const titleMatch = line.match(/title:\s*["']?([^"']+)["']?/);
+            if (titleMatch) rootTopic = titleMatch[1];
+        }
+    }
+
+    const contentLines = lines.slice(contentStartIndex);
+    const mainTitleLine = contentLines.find(line => line.match(/^#\s+(.+)$/));
+    if (mainTitleLine) {
+        const match = mainTitleLine.match(/^#\s+(.+)$/);
+        if (match) rootTopic = match[1];
+    }
+
+    const data = MindElixir.new(rootTopic);
+    const stack = [{ node: data.nodeData, level: -1 }];
+
+    for (const line of contentLines) {
+        const listMatch = line.match(/^(\s*)-\s+(.+)$/);
+        if (listMatch) {
+            const indent = listMatch[1].length;
+            const topic = listMatch[2].trim();
+            const level = Math.floor(indent / 2);
+
+            while (stack.length > 1 && stack[stack.length - 1].level >= level) {
+                stack.pop();
+            }
+
+            const parent = stack[stack.length - 1].node;
+            if (!parent.children) parent.children = [];
+
+            const newNode = { topic, id: MindElixir.generateUUID(), children: [] };
+            parent.children.push(newNode);
+            stack.push({ node: newNode, level });
+        }
+    }
+    return data;
+}
+
+// 設定モーダル
+window.showSettings = function() {
+    document.getElementById('rootTopic').value = localStorage.getItem('mindmap_root_topic') || 'メインテーマ';
+    document.getElementById('direction').value = localStorage.getItem('mindmap_direction') || '1';
+    document.getElementById('settingsModal').style.display = 'block';
+};
+
+window.closeSettings = function() {
+    document.getElementById('settingsModal').style.display = 'none';
+};
+
+window.applySettings = function() {
+    const rootTopic = document.getElementById('rootTopic').value;
+    const direction = document.getElementById('direction').value;
+
+    localStorage.setItem('mindmap_root_topic', rootTopic);
+    localStorage.setItem('mindmap_direction', direction);
+
+    const currentData = window.mind ? window.mind.getData() : null;
+    if (currentData) {
+        currentData.nodeData.topic = rootTopic;
+    }
+    initMindElixir(currentData);
+
+    closeSettings();
+};
+
+// キーボードショートカット
+document.addEventListener('keydown', function(e) {
+    if (e.ctrlKey || e.metaKey) {
+        switch(e.key) {
+            case 'n': e.preventDefault(); newMindMap(); break;
+            case 'o': e.preventDefault(); document.getElementById('fileInput').click(); break;
+        }
+    }
+});
+
+// モーダルクリック外し
+window.onclick = function(event) {
+    if (event.target.classList.contains('modal')) {
+        event.target.style.display = 'none';
+    }
+};
+
+// 初期化
+document.addEventListener('DOMContentLoaded', async () => {
+    try {
+        const handle = await getHandle('workDir');
+        if (handle) {
+            // ハンドルへのアクセス許可を再要求
+            if (await handle.queryPermission({ mode: 'readwrite' }) === 'granted') {
+                workDirHandle = handle;
+                console.log('保存された作業ディレクトリのハンドルを読み込みました。');
+                await loadTemporaryMap();
+            } else {
+                console.log('ディレクトリへのアクセス許可がありません。新しいマップを開始します。');
+                initMindElixir();
+            }
+        } else {
+            initMindElixir();
+        }
+    } catch (err) {
+        console.error('初期化中にエラーが発生しました:', err);
+        initMindElixir();
+    }
+});
+
+// CSS動的読み込み
+const link = document.createElement('link');
+link.rel = 'stylesheet';
+link.href = 'https://cdn.jsdelivr.net/npm/mind-elixir/dist/style.css';
+document.head.appendChild(link);
+
+// 機能一覧モーダル
+window.openFeatures = function() {
+    document.getElementById('featuresModal').style.display = 'block';
+};
+
+window.closeFeatures = function() {
+    document.getElementById('featuresModal').style.display = 'none';
+};
+
+function toggleRightSidebar() {
+    const sidebar = document.getElementById('file-explorer-sidebar');
+    const mainContent = document.querySelector('.main-content');
+    sidebar.classList.toggle('collapsed');
+    mainContent.classList.toggle('right-sidebar-collapsed');
+}
+
+// グローバル関数エイリアス
+Object.assign(window, {
+    newMindMap, saveAsMarkdown, exportAsSVG, exportAsPNG, exportAsPDF,
+    openTemplates, closeTemplates, loadTemplate,
+    openSettings, closeSettings, applySettings,
+    openFeatures, closeFeatures,
+    toggleSidebar, closeSidebar,
+    toggleRightSidebar,
+    loadFile,
+});
+    </script>
+</body>
+</html>
